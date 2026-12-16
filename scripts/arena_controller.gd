@@ -8,6 +8,7 @@ var cam: Camera3D
 var p1: Node3D
 var p2: Node3D
 var hud: CanvasLayer
+var dbg_lbl: Label
 
 var current_round: int = 1
 var round_time_left: float = ROUND_DURATION
@@ -18,12 +19,35 @@ var banner_timer: float = 1.6
 var banner_text: String = "الجولة 1 — قاتل!"
 
 func _ready() -> void:
+	_show_debug_box("1. ArenaMain started")
 	_build_environment()
+	_show_debug_box("2. Environment OK")
 	_build_3d_arena()
+	_show_debug_box("3. Arena 3D OK")
 	_spawn_fighters()
+	_show_debug_box("4. Fighters OK")
 	_setup_camera()
+	_show_debug_box("5. Camera OK")
 	_setup_hud()
+	_show_debug_box("6. HUD OK")
 	_start_round(1)
+	_show_debug_box("7. Running!")
+
+func _show_debug_box(msg: String) -> void:
+	if not dbg_lbl:
+		var cl := CanvasLayer.new()
+		cl.layer = 100
+		add_child(cl)
+		var bg := ColorRect.new()
+		bg.color = Color(0.05, 0.25, 0.15, 0.85)
+		bg.position = Vector2(20, 130)
+		bg.size = Vector2(360, 44)
+		cl.add_child(bg)
+		dbg_lbl = Label.new()
+		dbg_lbl.position = Vector2(12, 8)
+		dbg_lbl.add_theme_font_size_override("font_size", 20)
+		bg.add_child(dbg_lbl)
+	dbg_lbl.text = msg
 
 func _build_environment() -> void:
 	var we := WorldEnvironment.new()
