@@ -1,4 +1,4 @@
-name: Build Fighter Arena APK (Godot 4)
+name: Build Fighter Arena APK (Godot 4.4.1)
 on:
   push:
     branches: [ main, master ]
@@ -17,24 +17,24 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Install Godot 4.3 & Export Templates
+      - name: Install Godot 4.4.1 & Export Templates
         run: |
-          wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
-          unzip -q Godot_v4.3-stable_linux.x86_64.zip
-          mv Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
+          wget -q https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
+          unzip -q Godot_v4.4.1-stable_linux.x86_64.zip
+          mv Godot_v4.4.1-stable_linux.x86_64 /usr/local/bin/godot
           chmod +x /usr/local/bin/godot
-          wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
-          mkdir -p ~/.local/share/godot/export_templates/4.3.stable
-          unzip -q Godot_v4.3-stable_export_templates.tpz -d /tmp/templates
-          mv /tmp/templates/templates/* ~/.local/share/godot/export_templates/4.3.stable/
-          rm -rf /tmp/templates Godot_v4.3-stable_linux.x86_64.zip Godot_v4.3-stable_export_templates.tpz
+          wget -q https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates/4.4.1.stable
+          unzip -q Godot_v4.4.1-stable_export_templates.tpz -d /tmp/templates
+          mv /tmp/templates/templates/* ~/.local/share/godot/export_templates/4.4.1.stable/
+          rm -rf /tmp/templates Godot_v4.4.1-stable_linux.x86_64.zip Godot_v4.4.1-stable_export_templates.tpz
 
       - name: Setup Android Keystore & Export Settings
         run: |
           mkdir -p build
           keytool -genkey -v -keystore debug.keystore -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=FighterArena, OU=Game, O=DZ, L=Algiers, C=DZ"
           mkdir -p ~/.config/godot
-          cat <<EOT > ~/.config/godot/editor_settings-4.3.tres
+          cat <<EOT > ~/.config/godot/editor_settings-4.4.tres
           [gd_resource type="EditorSettings" format=3]
           [resource]
           export/android/android_sdk_path = "$ANDROID_HOME"
@@ -43,15 +43,16 @@ jobs:
           export/android/debug_keystore_pass = "android"
           EOT
 
-      - name: Import & Verify Scene/Scripts
+      - name: Import & Strict Verify
         run: |
           godot --headless --editor --quit --path .
-          godot --headless --path . --quit-after 2
+          godot --headless --path . --quit-after 2 2>&1 | tee /tmp/godot.log
+          if grep -iE "ERROR:|SCRIPT ERROR|Failed to load|Parse Error" /tmp/godot.log; then exit 1; fi
 
       - name: Export Android APK
         run: |
           godot --headless --export-debug "Android" build/Fighter-Arena-Phase1-2.apk
-          unzip -l build/Fighter-Arena-Phase1-2.apk | grep -E "arena_main|arena_controller|fighter_3d|touch_hud"
+          unzip -l build/Fighter-Arena-Phase1-2.apk | grep -E "arena_main|arena_controller"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
