@@ -1,8 +1,6 @@
 extends Node3D
 
 const ROUND_DURATION := 30.0
-const Fighter3DScript = preload("res://scripts/fighter_3d.gd")
-const TouchHUDScript = preload("res://scripts/touch_hud.gd")
 
 var cam: Camera3D
 var p1: Node3D
@@ -17,21 +15,29 @@ var p2_wins: int = 0
 var match_over: bool = false
 var banner_timer: float = 1.6
 var banner_text: String = "الجولة 1 — قاتل!"
+var ready_ok: bool = false
 
 func _ready() -> void:
 	_show_debug_box("1. ArenaMain started")
 	_build_environment()
-	_show_debug_box("2. Environment OK")
 	_build_3d_arena()
-	_show_debug_box("3. Arena 3D OK")
-	_spawn_fighters()
-	_show_debug_box("4. Fighters OK")
+	_show_debug_box("2. Arena 3D OK")
+
+	var f_script = load("res://scripts/fighter_3d.gd")
+	if f_script == null:
+		_show_debug_box("ERROR: fighter_3d.gd failed!")
+		return
+	var h_script = load("res://scripts/touch_hud.gd")
+	if h_script == null:
+		_show_debug_box("ERROR: touch_hud.gd failed!")
+		return
+
+	_spawn_fighters(f_script)
 	_setup_camera()
-	_show_debug_box("5. Camera OK")
-	_setup_hud()
-	_show_debug_box("6. HUD OK")
+	_setup_hud(h_script)
 	_start_round(1)
-	_show_debug_box("7. Running!")
+	ready_ok = true
+	_show_debug_box("3. Game Running!")
 
 func _show_debug_box(msg: String) -> void:
 	if not dbg_lbl:
@@ -39,13 +45,13 @@ func _show_debug_box(msg: String) -> void:
 		cl.layer = 100
 		add_child(cl)
 		var bg := ColorRect.new()
-		bg.color = Color(0.05, 0.25, 0.15, 0.85)
-		bg.position = Vector2(20, 130)
-		bg.size = Vector2(360, 44)
+		bg.color = Color(0.05, 0.35, 0.15, 0.92)
+		bg.position = Vector2(20, 140)
+		bg.size = Vector2(420, 50)
 		cl.add_child(bg)
 		dbg_lbl = Label.new()
-		dbg_lbl.position = Vector2(12, 8)
-		dbg_lbl.add_theme_font_size_override("font_size", 20)
+		dbg_lbl.position = Vector2(12, 10)
+		dbg_lbl.add_theme_font_size_override("font_size", 22)
 		bg.add_child(dbg_lbl)
 	dbg_lbl.text = msg
 
@@ -88,8 +94,8 @@ func _build_3d_arena() -> void:
 			_make_box_mesh(Vector3(0.7, 3.2, 0.7), Vector3(sx, 1.6, sz), Color(0.32, 0.34, 0.38))
 			_make_box_mesh(Vector3(0.9, 0.3, 0.9), Vector3(sx, 3.25, sz), Color(0.75, 0.58, 0.20))
 
-func _spawn_fighters() -> void:
-	p1 = Fighter3DScript.new()
+func _spawn_fighters(f_script) -> void:
+	p1 = f_script.new()
 	p1.fighter_id = 1
 	p1.fighter_name = "طارق"
 	p1.robe_color = Color(0.08, 0.45, 0.32)
@@ -98,7 +104,7 @@ func _spawn_fighters() -> void:
 	p1.has_beard = true
 	add_child(p1)
 
-	p2 = Fighter3DScript.new()
+	p2 = f_script.new()
 	p2.fighter_id = 2
 	p2.fighter_name = "كريم"
 	p2.robe_color = Color(0.14, 0.24, 0.52)
@@ -119,8 +125,8 @@ func _setup_camera() -> void:
 	cam.current = true
 	cam.look_at(Vector3(0, 1.2, 0), Vector3.UP)
 
-func _setup_hud() -> void:
-	hud = TouchHUDScript.new()
+func _setup_hud(h_script) -> void:
+	hud = h_script.new()
 	add_child(hud)
 	hud.player = p1
 	p1.stats_changed.connect(hud.update_fighter_stats)
@@ -143,6 +149,8 @@ func _start_round(round_num: int) -> void:
 	hud.update_round_hud(current_round, round_time_left, p1_wins, p2_wins, banner_text)
 
 func _process(delta: float) -> void:
+	if not ready_ok:
+		return
 	var mid := (p1.position + p2.position) * 0.5
 	var dist := p1.position.distance_to(p2.position)
 	var target_z := clampf(5.8 + dist * 0.65, 6.2, 11.2)
