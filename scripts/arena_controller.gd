@@ -31,15 +31,15 @@ func _build_environment() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.11, 0.14, 0.22)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.55, 0.60, 0.70)
-	env.ambient_light_energy = 0.85
+	env.ambient_light_color = Color(0.65, 0.70, 0.80)
+	env.ambient_light_energy = 1.0
 	we.environment = env
 	add_child(we)
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48, 35, 0)
-	sun.light_energy = 1.35
-	sun.shadow_enabled = true
+	sun.light_energy = 1.25
+	sun.shadow_enabled = false
 	add_child(sun)
 
 func _make_box_mesh(size: Vector3, pos: Vector3, col: Color) -> void:
@@ -55,13 +55,10 @@ func _make_box_mesh(size: Vector3, pos: Vector3, col: Color) -> void:
 	add_child(mi)
 
 func _build_3d_arena() -> void:
-	# Main 3D Fighting Platform (neutral stone & wood, zero flags/symbols)
 	_make_box_mesh(Vector3(16.0, 0.6, 10.0), Vector3(0, -0.3, 0), Color(0.24, 0.26, 0.30))
 	_make_box_mesh(Vector3(14.8, 0.05, 8.8), Vector3(0, 0.02, 0), Color(0.38, 0.32, 0.25))
-	# Center ring circle marker
 	_make_box_mesh(Vector3(4.0, 0.06, 4.0), Vector3(0, 0.025, 0), Color(0.45, 0.38, 0.28))
 
-	# 4 Corner Stone Pillars
 	for sx in [-7.6, 7.6]:
 		for sz in [-4.6, 4.6]:
 			_make_box_mesh(Vector3(0.7, 3.2, 0.7), Vector3(sx, 1.6, sz), Color(0.32, 0.34, 0.38))
@@ -122,12 +119,11 @@ func _start_round(round_num: int) -> void:
 	hud.update_round_hud(current_round, round_time_left, p1_wins, p2_wins, banner_text)
 
 func _process(delta: float) -> void:
-	# Dynamic 3D Camera tracking both fighters
 	var mid := (p1.position + p2.position) * 0.5
 	var dist := p1.position.distance_to(p2.position)
-	var target_z := clamp(5.8 + dist * 0.65, 6.2, 11.2)
+	var target_z := clampf(5.8 + dist * 0.65, 6.2, 11.2)
 	var target_pos := Vector3(mid.x, 2.7 + mid.y * 0.4, mid.z + target_z)
-	cam.position = cam.position.lerp(target_pos, clamp(delta * 5.0, 0.0, 1.0))
+	cam.position = cam.position.lerp(target_pos, clampf(delta * 5.0, 0.0, 1.0))
 	cam.look_at(Vector3(mid.x, 1.25 + mid.y * 0.3, mid.z), Vector3.UP)
 
 	if match_over:
@@ -139,7 +135,7 @@ func _process(delta: float) -> void:
 		if banner_timer <= 0.0:
 			banner_text = ""
 
-	round_time_left = max(0.0, round_time_left - delta)
+	round_time_left = maxf(0.0, round_time_left - delta)
 	if round_time_left <= 0.0:
 		_finish_round_by_timeout()
 	else:
@@ -151,7 +147,6 @@ func _finish_round_by_timeout() -> void:
 	else:
 		p2_wins += 1
 
-	# Best of 3: First to 2 wins immediately (Round 3 only on 1-1 tie)
 	if p1_wins >= 2:
 		match_over = true
 		banner_text = "الفائز: %s (%d - %d)" % [p1.fighter_name, p1_wins, p2_wins]

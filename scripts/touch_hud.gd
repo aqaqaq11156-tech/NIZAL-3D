@@ -16,7 +16,6 @@ var combo_hint_lbl: Label
 var p1_dots: Array[ColorRect] = []
 var p2_dots: Array[ColorRect] = []
 
-# 8-Button State (4 Movement + 4 Combat)
 var held := {
 	"fwd": false,
 	"back": false,
@@ -24,9 +23,6 @@ var held := {
 	"down": false,
 	"guard": false
 }
-var sidestep_mode: bool = false
-var last_up_tap: float = -10.0
-var last_down_tap: float = -10.0
 
 func _ready() -> void:
 	_build_ui()
@@ -56,25 +52,25 @@ func _make_btn(text: String, bg: Color, min_sz: Vector2) -> Button:
 
 func _build_ui() -> void:
 	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	# Top Bar (Health, Energy, 30s Timer, Best of 3 Dots)
+	# Top Bar
 	var top_panel := PanelContainer.new()
-	top_panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	top_panel.offset_left = 16
-	top_panel.offset_right = -16
-	top_panel.offset_top = 12
-	top_panel.offset_bottom = 112
 	var psb := StyleBoxFlat.new()
-	psb.bg_color = Color(0.06, 0.09, 0.16, 0.78)
+	psb.bg_color = Color(0.06, 0.09, 0.16, 0.82)
 	psb.corner_radius_top_left = 14
 	psb.corner_radius_top_right = 14
 	psb.corner_radius_bottom_left = 14
 	psb.corner_radius_bottom_right = 14
 	top_panel.add_theme_stylebox_override("panel", psb)
 	root.add_child(top_panel)
+	top_panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	top_panel.offset_left = 16
+	top_panel.offset_right = -16
+	top_panel.offset_top = 12
+	top_panel.offset_bottom = 112
 
 	var hbox := HBoxContainer.new()
 	hbox.add_theme_constant_override("separation", 14)
@@ -159,6 +155,7 @@ func _build_ui() -> void:
 
 	# Center Banner & Hint
 	banner_lbl = Label.new()
+	root.add_child(banner_lbl)
 	banner_lbl.set_anchors_preset(Control.PRESET_CENTER)
 	banner_lbl.offset_left = -260
 	banner_lbl.offset_right = 260
@@ -168,9 +165,9 @@ func _build_ui() -> void:
 	banner_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	banner_lbl.add_theme_font_size_override("font_size", 34)
 	banner_lbl.modulate = Color(1, 0.9, 0.35)
-	root.add_child(banner_lbl)
 
 	combo_hint_lbl = Label.new()
+	root.add_child(combo_hint_lbl)
 	combo_hint_lbl.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	combo_hint_lbl.offset_bottom = -10
 	combo_hint_lbl.offset_top = -36
@@ -178,27 +175,26 @@ func _build_ui() -> void:
 	combo_hint_lbl.text = "تحرك جانباً 3D: دفاع + ▲/▼ | مسكة 1: أمام + خاصة | مسكة 2: دفاع + لكم"
 	combo_hint_lbl.add_theme_font_size_override("font_size", 14)
 	combo_hint_lbl.modulate = Color(0.9, 0.95, 1.0, 0.85)
-	root.add_child(combo_hint_lbl)
 
-	# Restart Button (top-center below timer for quick testing)
+	# Restart Button
 	var restart_btn := _make_btn("إعادة", Color(0.22, 0.28, 0.38, 0.88), Vector2(88, 36))
+	root.add_child(restart_btn)
 	restart_btn.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	restart_btn.offset_left = 18
 	restart_btn.offset_top = 122
-	restart_btn.pressed.connect(func(): emit_signal("restart_requested"))
-	root.add_child(restart_btn)
+	restart_btn.pressed.connect(_on_restart_pressed)
 
-	# LEFT HAND: 4 Movement Buttons (Forward, Back, Up/Jump, Down/Crouch + 3D Sidestep)
+	# LEFT HAND: 4 Movement Buttons
 	var move_grid := GridContainer.new()
 	move_grid.columns = 3
+	move_grid.add_theme_constant_override("h_separation", 8)
+	move_grid.add_theme_constant_override("v_separation", 8)
+	root.add_child(move_grid)
 	move_grid.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	move_grid.offset_left = 24
 	move_grid.offset_bottom = -44
 	move_grid.offset_top = -244
 	move_grid.offset_right = 280
-	move_grid.add_theme_constant_override("h_separation", 8)
-	move_grid.add_theme_constant_override("v_separation", 8)
-	root.add_child(move_grid)
 
 	move_grid.add_child(Control.new())
 	var btn_up := _make_btn("▲\nصعود", Color(0.14, 0.30, 0.48, 0.88), Vector2(76, 68))
@@ -212,17 +208,17 @@ func _build_ui() -> void:
 	var btn_fwd := _make_btn("▶\nأمام", Color(0.14, 0.30, 0.48, 0.88), Vector2(76, 68))
 	move_grid.add_child(btn_fwd)
 
-	# RIGHT HAND: 4 Combat Buttons (Punch, Kick, Guard/Dodge, Special/Grapple/Finisher)
+	# RIGHT HAND: 4 Combat Buttons
 	var act_grid := GridContainer.new()
 	act_grid.columns = 2
+	act_grid.add_theme_constant_override("h_separation", 12)
+	act_grid.add_theme_constant_override("v_separation", 12)
+	root.add_child(act_grid)
 	act_grid.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	act_grid.offset_right = -24
 	act_grid.offset_left = -220
 	act_grid.offset_bottom = -44
 	act_grid.offset_top = -220
-	act_grid.add_theme_constant_override("h_separation", 12)
-	act_grid.add_theme_constant_override("v_separation", 12)
-	root.add_child(act_grid)
 
 	var btn_punch := _make_btn("لكم", Color(0.80, 0.36, 0.14, 0.90), Vector2(88, 76))
 	var btn_kick := _make_btn("ركل", Color(0.75, 0.16, 0.24, 0.90), Vector2(88, 76))
@@ -233,87 +229,116 @@ func _build_ui() -> void:
 	act_grid.add_child(btn_guard)
 	act_grid.add_child(btn_spec)
 
-	# Wire Movement Signals
-	btn_fwd.button_down.connect(func(): held["fwd"] = true)
-	btn_fwd.button_up.connect(func(): held["fwd"] = false)
-	btn_back.button_down.connect(func(): held["back"] = true)
-	btn_back.button_up.connect(func(): held["back"] = false)
+	# Connect signals to named methods
+	btn_fwd.button_down.connect(_on_fwd_down)
+	btn_fwd.button_up.connect(_on_fwd_up)
+	btn_back.button_down.connect(_on_back_down)
+	btn_back.button_up.connect(_on_back_up)
+	btn_up.button_down.connect(_on_up_down)
+	btn_up.button_up.connect(_on_up_up)
+	btn_down.button_down.connect(_on_down_down)
+	btn_down.button_up.connect(_on_down_up)
+	btn_guard.button_down.connect(_on_guard_down)
+	btn_guard.button_up.connect(_on_guard_up)
+	btn_punch.pressed.connect(_on_punch_pressed)
+	btn_kick.pressed.connect(_on_kick_pressed)
+	btn_spec.pressed.connect(_on_spec_pressed)
 
-	btn_up.button_down.connect(func():
-		held["up"] = true
-		if player:
-			if held["guard"]:
-				player.input_z = -1.0
-			else:
-				player.want_jump = true
-	)
-	btn_up.button_up.connect(func():
-		held["up"] = false
-		if player: player.input_z = 0.0
-	)
+func _on_restart_pressed() -> void:
+	emit_signal("restart_requested")
 
-	btn_down.button_down.connect(func():
-		held["down"] = true
-		if player:
-			if held["guard"]:
-				player.input_z = 1.0
-			else:
-				player.want_crouch = true
-	)
-	btn_down.button_up.connect(func():
-		held["down"] = false
-		if player:
-			player.want_crouch = false
-			player.input_z = 0.0
-	)
+func _on_fwd_down() -> void:
+	held["fwd"] = true
 
-	# Wire Combat Signals
-	btn_guard.button_down.connect(func():
-		held["guard"] = true
-		if player: player.want_guard = true
-	)
-	btn_guard.button_up.connect(func():
-		held["guard"] = false
-		if player:
-			player.want_guard = false
-			player.input_z = 0.0
-	)
+func _on_fwd_up() -> void:
+	held["fwd"] = false
 
-	btn_punch.pressed.connect(func():
-		if not player: return
+func _on_back_down() -> void:
+	held["back"] = true
+
+func _on_back_up() -> void:
+	held["back"] = false
+
+func _on_up_down() -> void:
+	held["up"] = true
+	if player:
 		if held["guard"]:
-			player.trigger_action("grapple_b")
+			player.input_z = -1.0
 		else:
-			player.trigger_action("punch")
-	)
-	btn_kick.pressed.connect(func():
-		if not player: return
+			player.want_jump = true
+
+func _on_up_up() -> void:
+	held["up"] = false
+	if player:
+		player.input_z = 0.0
+
+func _on_down_down() -> void:
+	held["down"] = true
+	if player:
 		if held["guard"]:
-			player.trigger_action("dodge")
+			player.input_z = 1.0
 		else:
-			player.trigger_action("kick")
-	)
-	btn_spec.pressed.connect(func():
-		if not player: return
-		if player.energy >= 100.0:
-			player.trigger_action("finisher")
-		elif held["fwd"]:
-			player.trigger_action("grapple_a")
-		else:
-			player.trigger_action("special")
-	)
+			player.want_crouch = true
+
+func _on_down_up() -> void:
+	held["down"] = false
+	if player:
+		player.want_crouch = false
+		player.input_z = 0.0
+
+func _on_guard_down() -> void:
+	held["guard"] = true
+	if player:
+		player.want_guard = true
+
+func _on_guard_up() -> void:
+	held["guard"] = false
+	if player:
+		player.want_guard = false
+		player.input_z = 0.0
+
+func _on_punch_pressed() -> void:
+	if not player:
+		return
+	if held["guard"]:
+		player.trigger_action("grapple_b")
+	else:
+		player.trigger_action("punch")
+
+func _on_kick_pressed() -> void:
+	if not player:
+		return
+	if held["guard"]:
+		player.trigger_action("dodge")
+	else:
+		player.trigger_action("kick")
+
+func _on_spec_pressed() -> void:
+	if not player:
+		return
+	if player.energy >= 100.0:
+		player.trigger_action("finisher")
+	elif held["fwd"]:
+		player.trigger_action("grapple_a")
+	else:
+		player.trigger_action("special")
 
 func _process(_delta: float) -> void:
 	if not player:
 		return
 	var dir_x := 0.0
-	if held["fwd"]: dir_x += 1.0
-	if held["back"]: dir_x -= 1.0
+	if held["fwd"]:
+		dir_x += 1.0
+	if held["back"]:
+		dir_x -= 1.0
 	player.input_x = dir_x
 	if held["guard"]:
-		if held["up"]: player.input_z = -1.0
-		elif held["down"]: player.input_z = 1.0
-		else: player.input_z = 0.0
+		if held["up"]:
+			player.input_z = -1.0
+		elif held["down"]:
+			player.input_z = 1.0
+		else:
+			player.input_z = 0.0
 
 func update_fighter_stats(fid: int, hp: float, en: float) -> void:
 	if fid == 1:
