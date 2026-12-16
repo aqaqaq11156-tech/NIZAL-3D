@@ -43,10 +43,15 @@ jobs:
           export/android/debug_keystore_pass = "android"
           EOT
 
+      - name: Import & Verify Scene/Scripts
+        run: |
+          godot --headless --editor --quit --path .
+          godot --headless --path . --quit-after 2
+
       - name: Export Android APK
         run: |
-          godot --headless --import --quit || true
           godot --headless --export-debug "Android" build/Fighter-Arena-Phase1-2.apk
+          unzip -l build/Fighter-Arena-Phase1-2.apk | grep -E "arena_main|arena_controller|fighter_3d|touch_hud"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
